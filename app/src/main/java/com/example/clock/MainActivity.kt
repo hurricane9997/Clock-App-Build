@@ -34,9 +34,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Ink = Color(0xFF10131D)
+internal val Ink = Color(0xFF10131D)
 private val Panel = Color(0xFF1A2030)
-private val Muted = Color(0xFF929BAE)
+internal val Muted = Color(0xFF929BAE)
 private val Mint = Color(0xFF83E3C0)
 private val White = Color(0xFFF5F7FB)
 
@@ -71,8 +71,8 @@ private fun ClockApp() {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (page) {
                     Page.CLOCK -> ClockScreen(is24, showSeconds, fg, panel, accent, onFormat = { is24 = it }, onSeconds = { showSeconds = it })
-                    Page.ALARM -> AlarmScreen(fg, panel, accent)
-                    Page.WORLD -> WorldScreen(fg, panel, accent)
+                    Page.ALARM -> AlarmScreen(is24, fg, panel, accent)
+                    Page.WORLD -> WorldScreen(is24, fg, panel, accent)
                     Page.STOPWATCH -> StopwatchScreen(fg, panel, accent)
                     Page.TIMER -> TimerScreen(fg, panel, accent)
                     Page.SETTINGS -> SettingsScreen(is24, showSeconds, light, fg, panel, accent, { is24 = it }, { showSeconds = it }, { light = it })
@@ -135,73 +135,6 @@ private fun InfoTile(title: String, value: String, icon: androidx.compose.ui.gra
     }
 }
 
-
-@Composable
-private fun AlarmScreen(fg: Color, panel: Color, accent: Color) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Alarms", color = fg, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
-        Text("Wake up to what matters.", color = Muted, modifier = Modifier.align(Alignment.Start))
-        Spacer(Modifier.height(36.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Alarm, null, tint = accent, modifier = Modifier.size(42.dp))
-                Spacer(Modifier.height(14.dp))
-                Text("Create an alarm", color = fg, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("Set the time in your phone's clock app. Your device handles alarm sound, repeat and snooze.", color = Muted, textAlign = TextAlign.Center, fontSize = 13.sp)
-                Spacer(Modifier.height(20.dp))
-                Button(onClick = {
-                    val now = java.time.LocalTime.now()
-                    TimePickerDialog(context, { _, hour, minute ->
-                        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                            putExtra(AlarmClock.EXTRA_HOUR, hour)
-                            putExtra(AlarmClock.EXTRA_MINUTES, minute)
-                            putExtra(AlarmClock.EXTRA_MESSAGE, "Clock alarm")
-                        }
-                        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
-                    }, now.hour, now.minute, false).show()
-                }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Ink)) {
-                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Set alarm")
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Alarms are saved and managed by your device's built-in clock app.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun WorldScreen(fg: Color, panel: Color, accent: Color) {
-    var custom by remember { mutableStateOf("") }
-    val zones = remember { mutableStateListOf("America/New_York", "Europe/London", "Asia/Tokyo", "Australia/Sydney") }
-    var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { tick++; delay(1000) } }
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
-        Text("World clock", color = fg, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("A little closer to everywhere.", color = Muted)
-        Spacer(Modifier.height(20.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(zones.size) { i ->
-                val zone = zones[i]
-                val time = remember(tick) { java.time.ZonedDateTime.now(java.time.ZoneId.of(zone)) }
-                Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(17.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(zone.substringAfterLast('/').replace('_', ' '), color = fg, fontWeight = FontWeight.SemiBold, fontSize = 16.sp); Text("${zone}  •  ${time.format(DateTimeFormatter.ofPattern("EEE, MMM d"))}", color = Muted, fontSize = 10.sp) }
-                        Text(time.format(DateTimeFormatter.ofPattern("HH:mm")), color = accent, fontSize = 25.sp, fontWeight = FontWeight.Light)
-                    }
-                }
-            }
-            item {
-                Spacer(Modifier.height(6.dp)); Text("Add a time zone", color = fg, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = custom, onValueChange = { custom = it }, modifier = Modifier.weight(1f), placeholder = { Text("e.g. Asia/Dubai") }, singleLine = true)
-                    IconButton(onClick = { try { java.time.ZoneId.of(custom); if (custom !in zones) zones.add(custom); custom = "" } catch (_: Exception) { } }) { Icon(Icons.Default.AddCircle, null, tint = accent) }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun StopwatchScreen(fg: Color, panel: Color, accent: Color) {
