@@ -101,7 +101,17 @@ object AlarmScheduler {
     private fun setAt(c: Context, id: Int, millis: Long, snooze: Boolean) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), FLAGS)
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, show), fireIntent(c, id, snooze))
+        val fire = fireIntent(c, id, snooze)
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, show), fire)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, fire)
+        }
+    }
+
+    fun canExact(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        return try { (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() } catch (e: Exception) { false }
     }
 
     fun schedule(c: Context, a: AlarmItem) {

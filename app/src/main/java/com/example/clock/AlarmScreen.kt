@@ -96,6 +96,12 @@ fun AlarmScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
     }
 
     fun openPicker() {
+        if (!AlarmScheduler.canExact(context)) {
+            try {
+                Toast.makeText(context, "Allow Alarms and reminders for Clock, then come back", Toast.LENGTH_LONG).show()
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName)))
+            } catch (_: Exception) { }
+        }
         val now = LocalTime.now()
         pickTime(now.hour, now.minute) { h, m ->
             val a = AlarmItem(AlarmStore.nextId(context), h, m)
