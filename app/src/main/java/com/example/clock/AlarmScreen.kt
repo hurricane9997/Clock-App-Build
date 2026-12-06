@@ -98,8 +98,13 @@ fun AlarmScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
     fun openPicker() {
         if (!AlarmScheduler.canExact(context)) {
             try {
-                Toast.makeText(context, "Allow Alarms and reminders for Clock, then come back", Toast.LENGTH_LONG).show()
-                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName)))
+                Toast.makeText(context, "Allow \"Alarms & reminders\" for Clock, then come back", Toast.LENGTH_LONG).show()
+                context.startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        android.net.Uri.parse("package:" + context.packageName)
+                    )
+                )
             } catch (_: Exception) { }
         }
         val now = LocalTime.now()
@@ -183,6 +188,25 @@ private fun AlarmCard(
                             .clickable { onChange(a.copy(days = a.days xor (1 shl i))) },
                         contentAlignment = Alignment.Center
                     ) { Text(letter, color = if (on) Ink else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (a.challenge) accent.copy(alpha = .2f) else fg.copy(alpha = .06f))
+                        .clickable { onChange(a.copy(challenge = !a.challenge)) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) { Text("Maths to dismiss", color = if (a.challenge) accent else Muted, fontSize = 11.sp) }
+                if (a.days != 0 && a.enabled) {
+                    val skipped = a.skipBefore > System.currentTimeMillis()
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (skipped) accent.copy(alpha = .2f) else fg.copy(alpha = .06f))
+                            .clickable {
+                                onChange(a.copy(skipBefore = if (skipped) 0L else AlarmScheduler.nextTrigger(a).toInstant().toEpochMilli() + 1000L))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) { Text(if (skipped) "Undo skip" else "Skip next", color = if (skipped) accent else Muted, fontSize = 11.sp) }
                 }
             }
             val sub = when {

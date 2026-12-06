@@ -1,5 +1,6 @@
 package com.example.clock
 
+import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,24 +53,33 @@ fun WorldScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
     val zones = remember { mutableStateListOf<String>().apply { addAll(AlarmStore.loadZones(context)) } }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showAdd by remember { mutableStateOf(false) }
+    var planMin by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(1000) } }
 
     val localZone = ZoneId.systemDefault()
     val local = Instant.ofEpochMilli(nowMs).atZone(localZone)
+    val plan: ZonedDateTime? = planMin?.let { local.toLocalDate().atTime(it / 60, it % 60).atZone(localZone) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp)) {
         Text("World clock", color = fg, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("A little closer to everywhere.", color = Muted)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Ink)) {
-            Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Add city")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Ink)) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Add city")
+            }
+            OutlinedButton(onClick = {
+                val m = planMin ?: (local.hour * 60 + local.minute)
+                TimePickerDialog(context, { _, h, mi -> planMin = h * 60 + mi }, m / 60, m % 60, is24).show()
+            }) { Text("Plan meeting") }
+            if (planMin != null) TextButton(onClick = { planMin = null }) { Text("Clear", color = accent) }
         }
         Spacer(Modifier.height(16.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { ZoneCard("Your location", localZone.id, local, local, is24, fg, panel, accent, null) }
+            item { ZoneCard("Your location", localZone.id, local, local, plan, is24, fg, panel, accent, null) }
             items(zones, key = { it }) { id ->
                 val z = Instant.ofEpochMilli(nowMs).atZone(ZoneId.of(id))
-                ZoneCard(cityOf(id), regionOf(id), z, local, is24, fg, panel, accent) { zones.remove(id); AlarmStore.saveZones(context, zones.toList()) }
+                ZoneCard(cityOf(id), regionOf(id), z, local, plan, is24, fg, panel, accent) { zones.remove(id); AlarmStore.saveZones(context, zones.toList()) }
             }
         }
     }
@@ -112,7 +122,7 @@ fun WorldScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
 
 @Composable
 private fun ZoneCard(
-    title: String, subtitle: String, z: ZonedDateTime, local: ZonedDateTime, is24: Boolean,
+    title: String, subtitle: String, z: ZonedDateTime, local: ZonedDateTime, plan: ZonedDateTime?, is24: Boolean,
     fg: Color, panel: Color, accent: Color, onRemove: (() -> Unit)?
 ) {
     val dayDiff = ChronoUnit.DAYS.between(local.toLocalDate(), z.toLocalDate())
@@ -129,6 +139,22 @@ private fun ZoneCard(
                 Text(title, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
                 Text("$day  •  $diff", color = Muted, fontSize = 11.sp)
                 Text(subtitle, color = Muted.copy(alpha = .7f), fontSize = 10.sp, maxLines = 1)
+                if (plan != null) {
+                    val pz = plan.withZoneSameInstant(z.zone)
+                    val h = pz.hour
+                    val verdict = when {
+                        h in 9..17 -> "Good time"
+                        h in 7..8 || h in 18..21 -> "Okay"
+                        else -> "Too early / late"
+                    }
+                    val vColor = when {
+                        h in 9..17 -> Color(0xFF4CD68D)
+                        h in 7..8 || h in 18..21 -> Color(0xFFFFC857)
+                        else -> Color(0xFFFF6B6B)
+                    }
+                    val pt = pz.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm a", Locale.getDefault()))
+                    Text("Meeting $pt  •  $verdict", color = vColor, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+                }
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(time, color = accent, fontSize = 26.sp, fontWeight = FontWeight.Light)

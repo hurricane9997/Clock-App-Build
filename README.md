@@ -1,6 +1,6 @@
 # Clock — Android
 
-Modern digital clock with live time, 12/24-hour display, optional seconds, world clocks, real alarms (repeat days, snooze, lock-screen ringing) and a searchable world clock, stopwatch, countdown timer, and light/dark appearance.
+Alarms (repeat, skip next, maths-to-dismiss, snooze), world clock with meeting planner, multiple background timers, stopwatch with lap analysis, desk mode, themes, and a home-screen widget.
 
 ## Build an APK using GitHub Actions
 
