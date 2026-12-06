@@ -43,6 +43,13 @@ private val White = Color(0xFFF5F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                getSharedPreferences("clock_prefs", 0).edit().putString("last_crash", android.util.Log.getStackTraceString(e).take(1800)).commit()
+            } catch (_: Throwable) { }
+            prev?.uncaughtException(t, e)
+        }
         setContent { ClockApp() }
     }
 }
@@ -55,11 +62,21 @@ private fun ClockApp() {
     var is24 by remember { mutableStateOf(false) }
     var showSeconds by remember { mutableStateOf(true) }
     var light by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var crash by remember { mutableStateOf(ctx.getSharedPreferences("clock_prefs", 0).getString("last_crash", null)) }
     val bg by animateColorAsState(if (light) Color(0xFFF2F5F8) else Ink, label = "background")
     val fg = if (light) Color(0xFF172033) else White
     val panel = if (light) Color.White else Panel
     val accent = if (light) Color(0xFF168C6A) else Mint
     MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = panel, onSurface = fg)) {
+        crash?.let { trace ->
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text("Last crash (send a screenshot)") },
+                text = { Text(trace, fontSize = 9.sp, lineHeight = 11.sp) },
+                confirmButton = { TextButton(onClick = { ctx.getSharedPreferences("clock_prefs", 0).edit().remove("last_crash").apply(); crash = null }) { Text("OK") } }
+            )
+        }
         Scaffold(containerColor = bg, bottomBar = {
             NavigationBar(containerColor = panel, contentColor = fg) {
                 val items = listOf(Page.CLOCK to Icons.Default.AccessTime, Page.ALARM to Icons.Default.Alarm, Page.WORLD to Icons.Default.Public, Page.STOPWATCH to Icons.Default.Timer, Page.TIMER to Icons.Default.HourglassBottom, Page.SETTINGS to Icons.Default.Settings)

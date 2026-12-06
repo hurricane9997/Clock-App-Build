@@ -58,7 +58,8 @@ fun AlarmScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var draft by remember { mutableStateOf("") }
     var tick by remember { mutableIntStateOf(0) }
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var wantPicker by remember { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { wantPicker = true }
 
     // Pick up changes made while ringing (one-time alarms switch themselves off) and refresh "rings in".
     LaunchedEffect(Unit) {
@@ -73,11 +74,15 @@ fun AlarmScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
     }
 
     fun commit(a: AlarmItem) {
-        val i = alarms.indexOfFirst { it.id == a.id }
-        if (i >= 0) alarms[i] = a else alarms.add(a)
-        alarms.sortBy { it.hour * 60 + it.minute }
-        AlarmStore.save(context, alarms.toList())
-        AlarmScheduler.schedule(context, a)
+        val list = (alarms.filter { it.id != a.id } + a).sortedBy { it.hour * 60 + it.minute }
+        alarms.clear()
+        alarms.addAll(list)
+        AlarmStore.save(context, list)
+        try {
+            AlarmScheduler.schedule(context, a)
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not schedule alarm: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     fun delete(a: AlarmItem) {
@@ -90,16 +95,24 @@ fun AlarmScreen(is24: Boolean, fg: Color, panel: Color, accent: Color) {
         TimePickerDialog(context, { _, hour, minute -> onDone(hour, minute) }, h, m, is24).show()
     }
 
-    fun addAlarm() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    fun openPicker() {
         val now = LocalTime.now()
         pickTime(now.hour, now.minute) { h, m ->
             val a = AlarmItem(AlarmStore.nextId(context), h, m)
             commit(a)
             Toast.makeText(context, ringsIn(a), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun addAlarm() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else wantPicker = true
+    }
+
+    LaunchedEffect(wantPicker) {
+        if (wantPicker) { wantPicker = false; openPicker() }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp)) {
